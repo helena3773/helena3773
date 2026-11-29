@@ -72,26 +72,15 @@ KRX·KIS에서 매일 수집 → 백테스트용 변환 → 품질 점검 → �
 **아키텍처** — 시장 데이터와 내 주문의 체결 응답(ExecutionReport)을 서로 다른 경로로 분리해, 실전에서 가장 사고가 잦은 "시장 체결 vs 내 주문 체결" 혼동을 코드 구조로 차단했습니다.
 
 ```mermaid
-flowchart LR
-    subgraph MD[Market Data]
-        A[KIS 실시간 시세<br/>WebSocket] --> B[Connector]
-        B -->|Quote · Tick| C[MarketDataHub]
-    end
-    subgraph EX[Strategy Runtime]
-        C -->|publish| D[StrategyExecutor<br/>단일 asyncio 루프]
-        D --> E[Strategy<br/>on_quote · on_filled · on_ack]
-    end
-    subgraph OR[Order]
-        E -->|place · cancel| F[OrderService]
-        F --> G[OrderManager]
-        G --> H[KIS Driver]
-        G --> I[외부 DMA Driver]
-    end
-    subgraph ER[Execution Report]
-        J[DMA 체결 응답] --> K[Connector]
-        K -->|ACK| L[ExecutionReportRouter]
-        L -->|전략별 타겟 전달| D
-    end
+flowchart TB
+    A["📡 KIS 실시간 시세 (WebSocket)"] -->|"Quote · Tick"| B["MarketDataHub"]
+    B -->|publish| C["⚙️ StrategyExecutor<br/>단일 asyncio 루프 · 전략별 순차 큐"]
+    C --> D["🧠 Strategy<br/>on_quote · on_filled · on_ack"]
+    D -->|"place · cancel"| E["OrderService → OrderManager"]
+    E --> F["KIS Driver"]
+    E --> G["외부 DMA Driver"]
+    G -.->|"체결 응답 (ACK)"| H["ExecutionReportRouter<br/>중복·역순 이벤트 폐기"]
+    H -->|"해당 전략에만 전달"| C
 ```
 
 | 구성 요소 | 역할 | 설계 포인트 |
@@ -125,13 +114,15 @@ flowchart LR
 **파이프라인** — Docker 위의 Airflow가 매 거래일 밤 DAG를 순서대로 실행해, 다음 날 아침이면 백테스트에 바로 쓸 수 있는 데이터가 쌓이도록 자동화했습니다.
 
 ```mermaid
-flowchart LR
-    A[22:00<br/>지수 구성종목<br/>163개 지수] --> B[23:00<br/>KRX 일일 배치<br/>10개 항목]
-    B --> C[23:30<br/>KIS 1분봉<br/>주식·ETF·ELW·선물·옵션]
-    C --> D[23:45<br/>백테스트 포맷 변환<br/>5m·15m·30m·1h 리샘플<br/>연결선물 생성]
-    D --> E[00:30<br/>데이터 품질 점검]
-    E --> F[📊 Streamlit<br/>모니터링 대시보드]
-    G[장중 매분<br/>투자자별 매매동향] --> F
+flowchart TB
+    subgraph NIGHT["🌙 매 거래일 밤 (Airflow on Docker)"]
+        direction LR
+        A["22:00<br/>지수 구성종목"] --> B["23:00<br/>KRX 일일 배치"] --> C["23:30<br/>KIS 1분봉"] --> D["23:45<br/>변환·리샘플<br/>연결선물"] --> E["00:30<br/>품질 점검"]
+    end
+    G["☀️ 장중 매분<br/>투자자별 매매동향"] --> P[("Parquet 데이터 레이크")]
+    E --> P
+    P --> F["📊 Streamlit 모니터링 대시보드"]
+    P --> H["🐍 alba Python API<br/>백테스트·리서치"]
 ```
 
 | DAG | 스케줄 | 내용 |
