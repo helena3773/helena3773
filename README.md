@@ -31,6 +31,141 @@ Sogang University — Business Administration · Computer Science & Engineering 
 | [korea-ivol-anomaly](https://github.com/helena3773/korea-ivol-anomaly) | 60개월 롤링 Carhart 회귀로 고유변동성(IVOL)을 추정하는 4단계 파이프라인 (팩터 → 포트폴리오 → 성과 → 강건성) | CAGR 15.3% · Sharpe 0.92 · α 0.44%/월 (t = 3.6) |
 | [korea-high-dividend-top20](https://github.com/helena3773/korea-high-dividend-top20) | DPS 15개월 시차로 미래정보편향을 제거한 고배당 상위 20종목 전략, CAPM·FF3 요인 분석 | CAGR 14.4% vs KOSPI 8.0% · FF3 α 0.56%/월 (t = 2.5) |
 
+## System Trading · 시스템 트레이딩 인프라
+
+QUANTIFI System Trading 프로젝트에서 **실시간 매매 엔진**과 **시장 데이터 파이프라인** 두 축으로 진행한 팀 프로젝트입니다. 실계좌 키와 운영 정보가 포함되어 있어 저장소는 비공개로 관리합니다.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### ⚡ Ignacio &nbsp;`🔒 Private`
+**KOSPI200·KOSDAQ150 선물 실시간 자동매매 프레임워크**
+
+시세 수신 → 전략 실행 → 주문 → 체결 처리까지 이벤트 기반으로 연결한 트레이딩 엔진
+
+`Python` `asyncio` `WebSocket` `REST API` `PostgreSQL` `pytest`
+
+📅 2025.05 – 2026.02 · 106 commits · Python 약 14,500줄
+
+</td>
+<td width="50%" valign="top">
+
+### 🗄️ alba &nbsp;`🔒 Private`
+**한국 시장 데이터 수집·정제 파이프라인과 모니터링 대시보드**
+
+KRX·KIS에서 매일 수집 → 백테스트용 변환 → 품질 점검 → 대시보드까지 자동화한 데이터 인프라
+
+`Airflow` `Docker` `polars` `Parquet` `Streamlit` `SQL`
+
+📅 2023.07 – 2026.04 · 82 commits · Python 약 9,400줄
+
+</td>
+</tr>
+</table>
+
+<details open>
+<summary><b>⚡ Ignacio — 실시간 자동매매 프레임워크 자세히 보기</b></summary>
+
+<br>
+
+**아키텍처** — 시장 데이터와 내 주문의 체결 응답(ExecutionReport)을 서로 다른 경로로 분리해, 실전에서 가장 사고가 잦은 "시장 체결 vs 내 주문 체결" 혼동을 코드 구조로 차단했습니다.
+
+```mermaid
+flowchart LR
+    subgraph MD[Market Data]
+        A[KIS 실시간 시세<br/>WebSocket] --> B[Connector]
+        B -->|Quote · Tick| C[MarketDataHub]
+    end
+    subgraph EX[Strategy Runtime]
+        C -->|publish| D[StrategyExecutor<br/>단일 asyncio 루프]
+        D --> E[Strategy<br/>on_quote · on_filled · on_ack]
+    end
+    subgraph OR[Order]
+        E -->|place · cancel| F[OrderService]
+        F --> G[OrderManager]
+        G --> H[KIS Driver]
+        G --> I[외부 DMA Driver]
+    end
+    subgraph ER[Execution Report]
+        J[DMA 체결 응답] --> K[Connector]
+        K -->|ACK| L[ExecutionReportRouter]
+        L -->|전략별 타겟 전달| D
+    end
+```
+
+| 구성 요소 | 역할 | 설계 포인트 |
+|---|---|---|
+| **MarketDataHub** | 시세(호가·체결)를 전략에 broadcast | 시장 데이터만 처리, 주문 응답 유입 차단 |
+| **StrategyExecutor** | 모든 전략 콜백을 실행하는 단일 지점 | 전략별 전용 큐 + 단일 consumer로 **이벤트 순서 보장**, 경쟁 상태·중복 실행 원천 차단. 체결 응답은 절대 drop하지 않고, 시세는 과부하 시 최신값만 유지(backpressure) |
+| **ExecutionReportRouter** | 내 주문의 접수·체결·취소·거절을 해당 전략에만 전달 | `client_order_id` → 전략 역참조, 중복 이벤트·역순 시퀀스 자동 폐기 |
+| **OrderService · OrderManager** | 전략과 증권사 API 분리 | 증권사별 Driver를 꽂아 쓰는 구조, `config.yaml`로 종목·전략별 주문 경로 라우팅 |
+| **Order Book** | 전략별 주문·체결 장부 | 체결 응답 기준으로 포지션 정합성 유지, 모의 실행(run-test) 모드 지원 |
+
+**구현된 전략**
+
+| 전략 | 로직 |
+|---|---|
+| Volatility Breakout (Long / Short) | 전일 고저 범위 × 임계값을 기준가에 더해 돌파 시 진입, 손절·시간 청산 |
+| Channel Breakout Split | 장 초반 형성된 고가 채널 상향 돌파 시 분할 매수, 손절 |
+| EOD Split (Long / Short) | 선물 수익률 임계값 기반 진입, 예약 시각·손절 청산 |
+| Dynamic Multi-unit | KP200·KQ150 선물에 여러 전략 유닛을 묶어 운용, 진입 횟수(bullet) 관리 |
+
+**데이터 수집 모듈** — 국내 선물·옵션 전광판, 분봉, 투자자별 매매동향(일별·시간대별), 해외 선물 COT·분봉, 해외 옵션 틱
+
+**검증** — 이벤트 순서 보장, backpressure 정책, 비동기 콜백 실행, 시세·주문 연동 통합 테스트를 `pytest`로 자동화
+
+</details>
+
+<details open>
+<summary><b>🗄️ alba — 데이터 수집 파이프라인 자세히 보기</b></summary>
+
+<br>
+
+**파이프라인** — Docker 위의 Airflow가 매 거래일 밤 DAG를 순서대로 실행해, 다음 날 아침이면 백테스트에 바로 쓸 수 있는 데이터가 쌓이도록 자동화했습니다.
+
+```mermaid
+flowchart LR
+    A[22:00<br/>지수 구성종목<br/>163개 지수] --> B[23:00<br/>KRX 일일 배치<br/>10개 항목]
+    B --> C[23:30<br/>KIS 1분봉<br/>주식·ETF·ELW·선물·옵션]
+    C --> D[23:45<br/>백테스트 포맷 변환<br/>5m·15m·30m·1h 리샘플<br/>연결선물 생성]
+    D --> E[00:30<br/>데이터 품질 점검]
+    E --> F[📊 Streamlit<br/>모니터링 대시보드]
+    G[장중 매분<br/>투자자별 매매동향] --> F
+```
+
+| DAG | 스케줄 | 내용 |
+|---|---|---|
+| `krx_index_constituents` | 평일 22:00 | 163개 지수 구성종목 수집 (2004년~) |
+| `krx_daily_batch` | 평일 23:00 | 지수시세·전종목 시세/등락률·업종·ETF·외국인 보유·파생상품 시세·투자자별 거래대금 등 10개 항목 (1980년~) |
+| `kis_minute_batch` | 평일 23:30 | 주식·ETF·ELW·ETN·선물·옵션 전 종목 1분봉 (약 7,200종목) |
+| `convert_raw_to_bt` | 평일 23:45 | 원천 → 백테스트 포맷 변환, 수정비율 반영, 상위 주기 리샘플, 연결선물 생성 |
+| `data_quality_check` | 화–토 00:30 | 수집 파일 존재·정합성 점검 후 결과를 Parquet 로그로 저장 |
+| `kis_investor_trading_time` | 장중 매분 | KOSPI·KOSDAQ 투자자 12개 유형별 매수·매도·순매수 스냅샷 |
+
+**운영 안정성 설계**
+- **거래일 판별**: 비거래일이면 전체 스킵, 1980–2005 휴장일 캘린더 내장
+- **차단 방지**: 크롤링 항목을 순차 실행하고 요청 간 대기, 개별 항목이 실패해도 다음 항목은 계속 실행
+- **실패 구분**: "데이터 없음"과 "수집 실패"를 분리해 조용히 누락되는 데이터를 탐지
+- **알림·복구**: 장애 알림 인터페이스(텔레그램 연동 단계적 도입), 머신 재가동 시 누락일 자동 backfill 설계
+- **검증**: 기존 서버 데이터와 bar 단위로 대조 — 선물 **100% 일치**, 옵션 사실상 동일, 주식 OHLC 97% 일치
+
+**📊 모니터링 대시보드 (Streamlit)** — 데이터 소스별 최신 수집일(신선도), 최근 7일 정합성 체크와 실패 항목, 디스크 사용량을 한 화면에서 확인
+
+**연구용 확장** — KIS WebSocket으로 종목별 **10단계 호가 × 1분** 고빈도 데이터셋을 수집하는 모듈과, 과거 데이터와 같은 스키마로 이어 붙이는 연속성 검증 도구
+
+**분석용 API** — `pip install`로 설치해 한 줄로 데이터를 불러오는 Python 인터페이스
+
+```python
+from alba import Alba
+api = Alba()
+api.high_level.futures.get_minute_future_data("KP200F", date_from="2020-01-01")
+```
+
+</details>
+
+---
+
 ## Automation · Monitoring · Dashboard · 자동화와 대시보드
 
 ### [FastAPI-TODO](https://github.com/helena3773/FastAPI-TODO) — 배포 자동화부터 모니터링 대시보드까지
