@@ -3,6 +3,8 @@
 **Quantitative Equity Research · Factor Investing · Automation & Dashboards · AI-assisted Research**<br>
 Sogang University — Business Administration · Computer Science & Engineering · QUANTIFI Vice President
 
+📊 **[HS Report Daily](https://helena3773.github.io/hs-report/)** — 매 평일 장 마감 후 자동 발행하는 일간 시장 리포트
+
 ---
 
 ## About
@@ -20,6 +22,74 @@ Sogang University — Business Administration · Computer Science & Engineering 
 - **QUANTIFI** — 서강대학교 퀀트금융학회, 부학회장 (Vice President)
   - System Trading 프로젝트 팀장: 전략 공통 데이터 수집 파이프라인 구축 (Python, Airflow)
 - **Quantitative Finance Intermediate Level Certificate**
+
+---
+
+## 📊 HS Report Daily · 일간 시장 리포트
+
+<a href="https://helena3773.github.io/hs-report/"><img src="assets/hs-report-preview.png" alt="HS Report Daily 표지와 오늘의 요약 페이지 예시" width="100%"></a>
+
+<p align="center">
+<a href="https://helena3773.github.io/hs-report/"><b>📖 리포트 보러 가기 →</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/helena3773/hs-report">저장소</a> &nbsp;·&nbsp;
+<a href="https://helena3773.github.io/hs-report/reports/2026/12/2026-12-01_HS_Daily.html">예시: 2026-12-01호</a>
+</p>
+
+`🌐 Live` &nbsp;`🕓 평일 16:16 KST 발행` &nbsp;`📄 HTML · PPTX`
+
+국내외 경제 일정, 뉴스, 시장 지표, DART 공시를 장 마감 직후 한 편의 리포트로 정리합니다.
+Claude가 예약 작업으로 매일 자료를 조사해 데이터를 만들고, 직접 만든 Python 생성기가 이를 A4 리포트로 렌더링해 GitHub Pages에 게시합니다. **출처가 확인된 수치만 싣고, 모든 기사와 공시에 원문 링크를 붙이는 것**을 원칙으로 합니다.
+
+> A daily market report published automatically after the Korean market close. Claude researches the day's news, indicators, DART filings and economic calendar on a schedule; a Python generator renders the data into an A4 report (HTML and PPTX) and publishes it to GitHub Pages. Every figure is tied to a source, and every article and filing links to its original.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 📰 매일 담기는 내용
+
+| | 페이지 | 구성 |
+|---|---|---|
+| 1 | 표지 | 한 줄 요약 · 3대 메시지 · 자산별 등락 |
+| 2 | 오늘의 요약 | 핵심 지표 6개 · 키워드 표 |
+| 3 | 해외 시장 | 美 지수 · 금리·환율·원자재 |
+| 4 | 국내 시장·수급 | 지수 마감 · 투자자별 순매수 |
+| 5 | 주요 뉴스 | 뉴스 4~7건과 시장 함의 |
+| 6 | DART 공시 | 주요 공시와 해석 |
+| 7 | 일정·전망 | 경제 일정 · Bottom Line |
+| 8 | 출처 | 기사·공시 원문 링크 전체 |
+
+</td>
+<td width="50%" valign="top">
+
+### ⚙️ 만드는 방식
+
+- **조사** — 웹 검색으로 전날 미국장, 국내 마감·수급, 원/달러, 뉴스, DART 공시 목록, 향후 일정을 수집
+- **데이터** — 하루치 결과를 `data/날짜.json` 한 파일에 출처 링크와 함께 저장
+- **검사** — 항목 수·글자 수·링크 형식을 코드로 확인해 레이아웃 넘침과 누락을 차단
+- **렌더링** — 같은 데이터로 HTML(인라인 SVG 차트)과 PPTX를 동일한 디자인으로 생성
+- **확인·발행** — headless Chrome으로 페이지를 열어 넘침을 점검한 뒤 Pages에 push
+
+`Python` `python-pptx` `SVG` `Playwright` `GitHub Pages` `Claude`
+
+</td>
+</tr>
+</table>
+
+```mermaid
+flowchart LR
+    A["평일 16:16<br/>예약 실행"] --> B["웹 조사<br/>뉴스 · 지표 · DART · 일정"]
+    B --> C["data/날짜.json<br/>수치 + 출처 링크"]
+    C --> D["데이터 검사<br/>항목 수 · 글자 수 · 링크"]
+    D --> E["HTML · PPTX 생성<br/>A4 · 남색 · Pretendard"]
+    E --> F["렌더링 점검<br/>headless Chrome"]
+    F --> G["GitHub Pages 게시"]
+```
+
+**작성 원칙**
+- **정보 마감 시각을 명시**하고, 그 이후에 나온 기사·공시·지표는 넣지 않습니다.
+- 확인하지 못한 수치는 만들지 않고 비우거나 "원문 확인 필요"로 표시합니다. 출처끼리 값이 다르면 1차 출처를 우선합니다.
+- 시세·수급처럼 숫자가 정해진 부분은 코드로 표를 만들고, 해석은 "발생 사실 · 시장 영향 · 시사점"을 구분해 적습니다.
 
 ---
 
