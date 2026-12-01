@@ -27,12 +27,12 @@ Sogang University — Business Administration · Computer Science & Engineering 
 
 ## 📊 HS Report Daily · 일간 시장 리포트
 
-<a href="https://helena3773.github.io/hs-report/"><img src="assets/hs-report-preview.png" alt="HS Report Daily 표지와 오늘의 요약 페이지 예시" width="100%"></a>
+<a href="https://helena3773.github.io/hs-report/"><img src="https://helena3773.github.io/hs-report/docs/preview.png" alt="HS Report Daily 최신호 표지와 오늘의 요약 페이지" width="100%"></a>
 
 <p align="center">
-<a href="https://helena3773.github.io/hs-report/"><b>📖 리포트 보러 가기 →</b></a> &nbsp;·&nbsp;
+<a href="https://helena3773.github.io/hs-report/"><b>📖 리포트 목록 보기 →</b></a> &nbsp;·&nbsp;
 <a href="https://github.com/helena3773/hs-report">저장소</a> &nbsp;·&nbsp;
-<a href="https://helena3773.github.io/hs-report/reports/2026/12/2026-12-01_HS_Daily.html">예시: 2026-12-01호</a>
+<a href="https://helena3773.github.io/hs-report/latest.html">최신호 바로 보기</a>
 </p>
 
 `🌐 Live` &nbsp;`🕓 평일 16:16 KST 발행` &nbsp;`📄 HTML · PPTX`
